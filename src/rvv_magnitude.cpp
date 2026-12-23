@@ -50,7 +50,6 @@ Image magnitude_l1_rvv(const int16_t* gx, const int16_t* gy,
 
     // ── Pass 1: find maximum magnitude ───────────────────────────────────
     int32_t max_mag = 1;
-    size_t  vl_last = 1;
 
     {
         // (1) sets initial vector length for int32 accumulator
@@ -105,8 +104,7 @@ Image magnitude_l1_rvv(const int16_t* gx, const int16_t* gy,
             // (1) element-wise max to track running maximum magnitude
             // (2) LMUL=m4: both vmag and vmax_acc are int32 m4
             // (3) VLEN EFFECT: more comparisons per call at higher VLEN
-            vmax_acc = __riscv_vmax_vv_i32m4(vmax_acc, vmag, vl32);
-            vl_last  = vl32;
+            vmax_acc = __riscv_vmax_vv_i32m4_tu(vmax_acc, vmax_acc, vmag, vl32);
             i       += (int)vl;
         }
 
@@ -118,7 +116,7 @@ Image magnitude_l1_rvv(const int16_t* gx, const int16_t* gy,
         // (1) reduces all lanes of vmax_acc to single maximum value
         // (2) LMUL=m4→m1: input is m4 vector, output is m1 scalar
         // (3) VLEN EFFECT: result is same regardless of VLEN
-        vint32m1_t red = __riscv_vredmax_vs_i32m4_i32m1(vmax_acc, red_init, vl_last);
+        vint32m1_t red = __riscv_vredmax_vs_i32m4_i32m1(vmax_acc, red_init, vl_init);
 
         // (1) extracts scalar int32 from vector register
         // (2) LMUL=m1: red is a single-element vector
@@ -196,7 +194,6 @@ Image magnitude_l2_rvv(const int16_t* gx, const int16_t* gy,
 
     // ── Pass 1: find maximum L2 magnitude ────────────────────────────────
     float  max_mag = 1.0f;
-    size_t vl_last = 1;
 
     {
         // (1) sets initial vector length for float32 accumulator
@@ -243,8 +240,7 @@ Image magnitude_l2_rvv(const int16_t* gx, const int16_t* gy,
             // (1) element-wise float max to track running maximum
             // (2) LMUL=m4: both vfmax and vmag are float32 m4
             // (3) VLEN EFFECT: more comparisons per call at higher VLEN
-            vfmax   = __riscv_vfmax_vv_f32m4(vfmax, vmag, vl32);
-            vl_last = vl32;
+            vfmax   = __riscv_vfmax_vv_f32m4_tu(vfmax, vfmax, vmag, vl32);
             i      += (int)vl;
         }
 
@@ -256,7 +252,7 @@ Image magnitude_l2_rvv(const int16_t* gx, const int16_t* gy,
         // (1) reduces all float32 lanes to single maximum value
         // (2) LMUL=m4→m1: input is m4 vector, output is m1 scalar
         // (3) VLEN EFFECT: result is same regardless of VLEN
-        vfloat32m1_t red = __riscv_vfredmax_vs_f32m4_f32m1(vfmax, red_init, vl_last);
+        vfloat32m1_t red = __riscv_vfredmax_vs_f32m4_f32m1(vfmax, red_init, vl_init);
 
         // (1) extracts scalar float from vector register element 0
         // (2) LMUL=m1: red is single-element vector
